@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ramen OS 11 - Bedrijfssimulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f3f4f6; user-select: none; overflow: hidden; height: 100vh; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.8); }
+        ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.8); border-radius: 4px; border: 2px solid rgba(15, 23, 42, 1); }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 1); }
+        
+        .glass-panel { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .desktop-bg { background: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop') center/cover no-repeat; }
+        .window-shadow { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1); }
+        .app-icon:hover { background: rgba(255, 255, 255, 0.1); }
+        .app-icon:active { transform: scale(0.92); }
+        
+        /* Boot animation */
+        .ramen-logo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 64px; height: 64px; margin: 0 auto; }
+        .ramen-pane { background-color: #3b82f6; border-radius: 4px; box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+        .ramen-logo.animate .ramen-pane { animation: pulse 2s infinite ease-in-out; }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.9); } }
+    </style>
+</head>
+<body class="relative w-screen h-screen">
+
+    <!-- FASE 1: SPEL SETUP -->
+    <div id="setup-screen" class="fixed inset-0 bg-slate-950 z-[9999] flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 p-8 rounded-2xl max-w-2xl w-full shadow-[0_0_50px_rgba(0,0,0,0.5)] mt-auto mb-auto relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-purple-500 to-blue-600"></div>
+            <h1 class="text-3xl font-bold text-white mb-2"><i class="fa-solid fa-building text-blue-400 mr-3"></i>Bedrijf Oprichten</h1>
+            <p class="text-sm text-gray-400 mb-6">Configureer je onderneming voordat je inlogt op Ramen OS.</p>
+            
+            <form id="setup-form" onsubmit="initGame(event)" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold mb-1 text-gray-300">Bedrijfsnaam *</label>
+                    <input type="text" id="setup-name" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition" placeholder="Bijv. TechNova">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1 text-gray-300">Korte Beschrijving (Optioneel)</label>
+                    <textarea id="setup-desc" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition" placeholder="Wij maken de beste software..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1 text-gray-300">Waar gaat je bedrijf over? *</label>
+                    <input type="text" id="setup-focus" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition" placeholder="Software, Design, Administratie...">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-gray-300">Personeel (Moeilijkheid)</label>
+                        <select id="setup-employees" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white focus:border-blue-500 outline-none">
+                            <option value="15">Veel (15) - Makkelijk</option>
+                            <option value="5" selected>Gemiddeld (5) - Normaal</option>
+                            <option value="1">Weinig (1) - Moeilijk</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-gray-300">Startbudget (Moeilijkheid)</label>
+                        <select id="setup-budget" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white focus:border-blue-500 outline-none">
+                            <option value="100000">Veel (€100k) - Makkelijk</option>
+                            <option value="25000" selected>Normaal (€25k) - Normaal</option>
+                            <option value="5000">Weinig (€5k) - Moeilijk</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3.5 rounded-lg shadow-lg transition mt-4 border border-blue-500">
+                    Systeem Opstarten
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- FASE 2: PRE-BOOT SCREEN -->
+    <div id="pre-boot-screen" class="fixed inset-0 bg-black z-[9990] hidden flex-col items-center justify-center">
+        <h2 class="text-gray-400 text-sm mb-8 font-mono tracking-widest uppercase">Initialising Ramen Kernel... OK</h2>
+        <button onclick="startOS()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold py-3 px-10 rounded-lg shadow-[0_0_20px_rgba(59,130,246,0.3)] transition focus:outline-none focus:ring-2 focus:ring-blue-500">
+            Start Ramen OS
+        </button>
+    </div>
+
+    <!-- FASE 3: BOOT SCREEN -->
+    <div id="boot-screen" class="fixed inset-0 bg-slate-950 z-[9980] hidden flex-col items-center justify-center transition-opacity duration-1000">
+        <div class="ramen-logo animate mb-4">
+            <div class="ramen-pane"></div><div class="ramen-pane"></div>
+            <div class="ramen-pane"></div><div class="ramen-pane"></div>
+        </div>
+        <h1 class="text-4xl font-extrabold text-white tracking-[0.3em] mb-12 drop-shadow-[0_0_10px_rgba(59,130,246,0.8)]">RAMEN <span class="font-light text-blue-400">11</span></h1>
+        <div class="w-8 h-8 border-4 border-slate-800 border-t-blue-500 rounded-full animate-spin"></div>
+    </div>
+
+    <!-- FASE 4: RAMEN DESKTOP -->
+    <div id="desktop" class="absolute inset-0 desktop-bg hidden flex-col">
+        <!-- App Icons Grid -->
+        <div class="flex-1 p-6 grid grid-cols-1 gap-6 content-start" style="grid-template-columns: repeat(auto-fill, 85px);">
+            <!-- Geogel -->
+            <div onclick="openApp('geogel')" class="app-icon cursor-pointer flex flex-col items-center gap-2 p-2 rounded-xl transition duration-200">
+                <div class="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-lg border border-gray-200">
+                    <span class="font-extrabold text-xl"><span class="text-blue-600">G</span><span class="text-red-500">e</span><span class="text-yellow-500">o</span></span>
+                </div>
+                <span class="text-xs font-semibold text-center text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">Geogel</span>
+            </div>
+            <!-- Files -->
+            <div onclick="openApp('files')" class="app-icon cursor-pointer flex flex-col items-center gap-2 p-2 rounded-xl transition duration-200">
+                <div class="w-14 h-14 bg-gradient-to-br from-yellow-300 to-yellow-500 rounded-xl flex items-center justify-center shadow-lg border border-yellow-200"><i class="fa-solid fa-folder-open text-3xl text-yellow-900"></i></div>
+                <span class="text-xs font-semibold text-center text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">Bestanden</span>
+            </div>
+            <!-- Mijn Bedrijf -->
+            <div onclick="openApp('bedrijf')" class="app-icon cursor-pointer flex flex-col items-center gap-2 p-2 rounded-xl transition duration-200">
+                <div class="w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl flex items-center justify-center shadow-lg border border-blue-400"><i class="fa-solid fa-building text-3xl text-white"></i></div>
+                <span class="text-xs font-semibold text-center text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">Bedrijf</span>
+            </div>
+            <!-- Store -->
+            <div onclick="openApp('store')" class="app-icon cursor-pointer flex flex-col items-center gap-2 p-2 rounded-xl transition duration-200">
+                <div class="w-14 h-14 bg-gradient-to-br from-purple-500 to-purple-700 rounded-xl flex items-center justify-center shadow-lg border border-purple-400"><i class="fa-solid fa-bag-shopping text-3xl text-white"></i></div>
+                <span class="text-xs font-semibold text-center text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">Store</span>
+            </div>
+            <!-- Prullenbak -->
+            <div onclick="openApp('prullenbak')" class="app-icon cursor-pointer flex flex-col items-center gap-2 p-2 rounded-xl transition duration-200">
+                <div class="w-14 h-14 bg-gradient-to-br from-slate-600 to-slate-800 rounded-xl flex items-center justify-center shadow-lg border border-slate-500"><i class="fa-solid fa-trash-can text-3xl text-gray-300"></i></div>
+                <span class="text-xs font-semibold text-center text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">Prullenbak</span>
+            </div>
+        </div>
+
+        <!-- Taskbar -->
+        <div class="h-14 glass-panel flex items-center px-4 z-50 relative border-t border-slate-700/50 shadow-[0_-5px_20px_rgba(0,0,0,0.5)]">
+            <div class="flex items-center">
+                <button class="ramen-logo !w-8 !h-8 !gap-0.5 hover:scale-105 transition duration-200 cursor-pointer"><div class="ramen-pane"></div><div class="ramen-pane"></div><div class="ramen-pane"></div><div class="ramen-pane"></div></button>
+            </div>
+            
+            <!-- Centered Apps (Windows 11 style) -->
+            <div id="taskbar-apps" class="absolute left-1/2 -translate-x-1/2 flex gap-2"></div>
+            
+            <div class="ml-auto flex items-center gap-4 text-xs">
+                <span id="cash-display" class="font-bold text-green-400 bg-green-900/30 px-3 py-1.5 rounded-md border border-green-800/50 shadow-inner">€0</span>
+                <div class="flex items-center gap-3 text-gray-300 bg-slate-800/50 px-3 py-1.5 rounded-md border border-slate-700/50 shadow-inner">
+                    <i class="fa-solid fa-chevron-up text-[10px]"></i>
+                    <i class="fa-solid fa-wifi"></i>
+                    <i class="fa-solid fa-volume-high"></i>
+                    <i class="fa-solid fa-battery-full text-white"></i>
+                    <span id="clock" class="font-semibold text-white ml-1">12:00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WINDOW CONTAINERS -->
+    <div id="windows-container" class="absolute inset-0 pointer-events-none z-10">
+        
+        <!-- GEOGEL CHROEM WINDOW -->
+        <div id="win-geogel" class="app-window hidden pointer-events-auto absolute top-10 left-10 w-[850px] h-[600px] bg-slate-900 rounded-xl window-shadow flex flex-col overflow-hidden border border-slate-700/70">
+            <!-- Mac/Win11 Hybrid Header -->
+            <div class="h-10 bg-slate-900 flex items-center justify-between px-4 cursor-move window-handle border-b border-slate-800">
+                <div class="flex gap-2 w-16">
+                    <button onclick="closeApp('geogel')" class="w-3.5 h-3.5 rounded-full bg-red-500 hover:bg-red-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-yellow-500 hover:bg-yellow-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-green-500 hover:bg-green-400 transition"></button>
+                </div>
+                <span class="text-xs font-semibold text-gray-400"><i class="fa-brands fa-chrome text-gray-500 mr-2"></i>Geogel Chroem</span>
+                <div class="w-16"></div>
+            </div>
+            <!-- Address Bar -->
+            <div class="bg-slate-800 p-2 flex items-center gap-3 border-b border-slate-700">
+                <div class="flex gap-2 text-gray-400 px-2">
+                    <i class="fa-solid fa-arrow-left cursor-not-allowed opacity-50"></i>
+                    <i class="fa-solid fa-arrow-right cursor-not-allowed opacity-50"></i>
+                    <i onclick="navGeogel('home')" class="fa-solid fa-house cursor-pointer hover:text-white transition"></i>
+                </div>
+                <div class="flex-1 bg-slate-900 border border-slate-700 rounded-full px-4 py-1.5 flex items-center gap-2">
+                    <i class="fa-solid fa-lock text-gray-500 text-[10px]"></i>
+                    <input type="text" id="url-bar" readonly class="bg-transparent w-full text-sm text-gray-200 outline-none" value="https://geogel.nl">
+                </div>
+            </div>
+            
+            <!-- Geogel Content -->
+            <div class="flex-1 bg-slate-950 flex flex-col relative text-slate-200 overflow-y-auto">
+                <!-- Home -->
+                <div id="geo-home" class="flex-1 flex flex-col items-center justify-center gap-8 p-6 bg-slate-950">
+                    <h1 class="text-6xl font-extrabold tracking-tighter drop-shadow-lg"><span class="text-blue-500">G</span><span class="text-red-500">e</span><span class="text-yellow-500">o</span><span class="text-blue-500">g</span><span class="text-green-500">e</span><span class="text-red-500">l</span></h1>
+                    <div class="bg-slate-800 w-full max-w-lg rounded-full flex items-center px-4 py-3 border border-slate-700 shadow-inner">
+                        <i class="fa-solid fa-magnifying-glass text-gray-400 mr-3"></i>
+                        <input type="text" readonly class="bg-transparent flex-1 outline-none text-gray-300 placeholder-gray-500" placeholder="Zoek op het web of open een app...">
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-3xl mt-4">
+                        <button onclick="navGeogel('berichten')" class="bg-slate-800 border border-slate-700 p-5 rounded-2xl shadow-lg hover:bg-slate-750 transition flex flex-col items-center hover:-translate-y-1"><i class="fa-solid fa-comment text-4xl text-blue-500 mb-3 drop-shadow-md"></i><span class="font-medium text-sm text-gray-300">Berichten</span></button>
+                        <button onclick="navGeogel('markt')" class="bg-slate-800 border border-slate-700 p-5 rounded-2xl shadow-lg hover:bg-slate-750 transition flex flex-col items-center hover:-translate-y-1"><i class="fa-solid fa-store text-4xl text-orange-500 mb-3 drop-shadow-md"></i><span class="font-medium text-sm text-gray-300">Markt</span></button>
+                        <button onclick="navGeogel('website')" class="bg-slate-800 border border-slate-700 p-5 rounded-2xl shadow-lg hover:bg-slate-750 transition flex flex-col items-center hover:-translate-y-1"><i class="fa-solid fa-globe text-4xl text-green-500 mb-3 drop-shadow-md"></i><span class="font-medium text-sm text-gray-300">Je Website</span></button>
+                        <button onclick="navGeogel('banen')" class="bg-slate-800 border border-slate-700 p-5 rounded-2xl shadow-lg hover:bg-slate-750 transition flex flex-col items-center hover:-translate-y-1"><i class="fa-solid fa-briefcase text-4xl text-purple-500 mb-3 drop-shadow-md"></i><span class="font-medium text-sm text-gray-300">Banen App</span></button>
+                    </div>
+                </div>
+                
+                <!-- Berichten -->
+                <div id="geo-berichten" class="hidden flex-1 flex h-full">
+                    <div class="w-1/3 border-r border-slate-800 bg-slate-900 flex flex-col">
+                        <div class="p-4 bg-slate-950 border-b border-slate-800 flex justify-between items-center">
+                            <span class="text-white font-bold text-sm">Chats</span>
+                            <i class="fa-solid fa-pen-to-square text-gray-500 cursor-pointer hover:text-white"></i>
+                        </div>
+                        <div id="chat-list" class="flex-1 overflow-y-auto bg-slate-900"></div>
+                    </div>
+                    <div class="flex-1 flex flex-col bg-slate-950 relative">
+                        <div id="active-chat-header" class="p-4 bg-slate-900 border-b border-slate-800 font-bold text-sm text-white hidden flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white"><i class="fa-solid fa-user"></i></div>
+                            <span id="active-chat-name">Klant</span>
+                        </div>
+                        <div id="chat-history" class="flex-1 p-5 overflow-y-auto space-y-4 text-sm flex flex-col">
+                            <div class="text-gray-500 text-center text-xs mt-10">Selecteer een gesprek links.<br>Stuur "Hallo" of "Klaar" naar een klant.</div>
+                        </div>
+                        <div id="chat-input-area" class="p-4 bg-slate-900 border-t border-slate-800 flex gap-3 hidden">
+                            <input type="text" id="chat-msg" class="flex-1 bg-slate-800 border border-slate-700 rounded-full px-4 py-2 text-sm text-white outline-none focus:border-blue-500 transition" placeholder="Typ een bericht...">
+                            <button onclick="sendChatMessage()" class="bg-blue-600 hover:bg-blue-500 text-white w-10 h-10 rounded-full flex items-center justify-center transition shadow-md"><i class="fa-solid fa-paper-plane"></i></button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Markt -->
+                <div id="geo-markt" class="hidden flex-1 p-8 bg-slate-950">
+                    <h2 class="text-3xl font-bold mb-6 text-white border-b border-slate-800 pb-2">Zakelijke Markt</h2>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="bg-slate-900 p-6 rounded-xl shadow-lg border border-slate-800 flex flex-col h-full">
+                            <div class="flex-1">
+                                <h3 class="font-bold text-lg text-white mb-2"><i class="fa-solid fa-computer text-blue-400 mr-2"></i>Nieuwe PC's</h3>
+                                <p class="text-sm text-gray-400 mb-4">Verhoogt de productiviteit en de totale waarde van je bedrijf op de lange termijn.</p>
+                            </div>
+                            <div class="mt-auto">
+                                <p class="text-lg font-bold text-green-400 mb-3">€1.500 per stuk</p>
+                                <button onclick="buyMarket('pc', 1500)" class="bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm w-full font-semibold hover:bg-blue-500 transition shadow-md">Apparatuur Kopen</button>
+                            </div>
+                        </div>
+                        <div class="bg-slate-900 p-6 rounded-xl shadow-lg border border-slate-800 flex flex-col h-full">
+                            <div class="flex-1">
+                                <h3 class="font-bold text-lg text-white mb-2"><i class="fa-solid fa-user-tie text-purple-400 mr-2"></i>Recruitment</h3>
+                                <p class="text-sm text-gray-400 mb-4">Neem extra personeel aan. Bedenk dat ze elke 60 seconden salaris vragen!</p>
+                            </div>
+                            <div class="mt-auto">
+                                <p class="text-lg font-bold text-green-400 mb-3">€2.000 eenmalig</p>
+                                <button onclick="buyMarket('employee', 2000)" class="bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm w-full font-semibold hover:bg-purple-500 transition shadow-md">Personeel Aannemen</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Je Website -->
+                <div id="geo-website" class="hidden flex-1 flex flex-col bg-slate-950">
+                    <div class="bg-gradient-to-br from-slate-900 to-blue-950 border-b border-slate-800 p-10 text-center relative overflow-hidden">
+                        <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+                        <h1 id="site-name" class="text-5xl font-extrabold text-white mb-3 drop-shadow-md relative z-10">Bedrijf</h1>
+                        <p id="site-desc" class="text-base text-gray-300 relative z-10">Beschrijving</p>
+                    </div>
+                    <div class="p-8 grid grid-cols-3 gap-6 max-w-4xl mx-auto w-full">
+                        <div class="bg-slate-900 p-6 shadow-lg rounded-xl text-center border border-slate-800">
+                            <div class="text-sm text-gray-400 mb-2 uppercase tracking-wider font-semibold">Kasgeld</div>
+                            <div id="site-cash" class="text-3xl font-bold text-green-400">€0</div>
+                        </div>
+                        <div class="bg-slate-900 p-6 shadow-lg rounded-xl text-center border border-slate-800">
+                            <div class="text-sm text-gray-400 mb-2 uppercase tracking-wider font-semibold">Medewerkers</div>
+                            <div id="site-emp" class="text-3xl font-bold text-white">0</div>
+                        </div>
+                        <div class="bg-slate-900 p-6 shadow-lg rounded-xl text-center border border-slate-800">
+                            <div class="text-sm text-gray-400 mb-2 uppercase tracking-wider font-semibold">Waardering</div>
+                            <div id="site-val" class="text-3xl font-bold text-blue-400">€0</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Banen App -->
+                <div id="geo-banen" class="hidden flex-1 p-8 bg-slate-950">
+                    <div class="flex justify-between items-end border-b border-slate-800 pb-4 mb-6">
+                        <div>
+                            <h2 class="text-3xl font-bold text-white mb-1">Freelance Banenbord</h2>
+                            <p class="text-sm text-gray-400">Accepteer taken. Voltooi ze in 'Mijn Bedrijf' en lever de bestanden af via Berichten.</p>
+                        </div>
+                        <span class="bg-blue-900/40 text-blue-400 px-3 py-1 rounded border border-blue-800/50 text-xs font-semibold">Live Updates</span>
+                    </div>
+                    <div id="job-list" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILES WINDOW -->
+        <div id="win-files" class="app-window hidden pointer-events-auto absolute top-20 left-20 w-[650px] h-[450px] bg-slate-900 rounded-xl window-shadow flex flex-col overflow-hidden border border-slate-700/70 text-slate-200">
+            <!-- Header -->
+            <div class="h-10 bg-slate-900 flex items-center justify-between px-4 cursor-move window-handle border-b border-slate-800">
+                <div class="flex gap-2 w-16">
+                    <button onclick="closeApp('files')" class="w-3.5 h-3.5 rounded-full bg-red-500 hover:bg-red-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-yellow-500 hover:bg-yellow-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-green-500 hover:bg-green-400 transition"></button>
+                </div>
+                <span class="text-xs font-semibold text-gray-400"><i class="fa-solid fa-folder text-yellow-500 mr-2"></i>Ramen Explorer</span>
+                <div class="w-16"></div>
+            </div>
+            
+            <div class="flex-1 flex overflow-hidden">
+                <div class="w-1/4 bg-slate-950 border-r border-slate-800 p-3 text-sm space-y-2">
+                    <div class="font-bold text-gray-500 text-xs mb-3 uppercase tracking-wider">Locaties</div>
+                    <div class="bg-blue-900/30 text-blue-400 px-3 py-2 rounded-md cursor-pointer border border-blue-800/50 flex items-center"><i class="fa-solid fa-hard-drive mr-3"></i>C: Data</div>
+                    <div class="text-gray-400 px-3 py-2 rounded-md cursor-not-allowed hover:bg-slate-900 transition flex items-center"><i class="fa-solid fa-cloud mr-3"></i>Ramen Drive</div>
+                </div>
+                <div class="flex-1 p-6 bg-slate-900 overflow-y-auto">
+                    <h3 class="font-bold text-xl mb-6 text-white border-b border-slate-800 pb-2">Mijn Bestanden</h3>
+                    <div id="file-grid" class="grid grid-cols-4 gap-5">
+                        <!-- Bestanden hier -->
+                    </div>
+                    <div id="file-empty" class="text-sm text-gray-500 mt-16 text-center hidden flex flex-col items-center">
+                        <i class="fa-regular fa-folder-open text-4xl mb-3 opacity-50"></i>
+                        Geen bestanden gevonden.<br>Accepteer opdrachten en voltooi ze om bestanden te genereren.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PRULLENBAK WINDOW -->
+        <div id="win-prullenbak" class="app-window hidden pointer-events-auto absolute top-24 left-24 w-[550px] h-[400px] bg-slate-900 rounded-xl window-shadow flex flex-col overflow-hidden border border-slate-700/70 text-slate-200">
+            <div class="h-10 bg-slate-900 flex items-center justify-between px-4 cursor-move window-handle border-b border-slate-800">
+                <div class="flex gap-2 w-16">
+                    <button onclick="closeApp('prullenbak')" class="w-3.5 h-3.5 rounded-full bg-red-500 hover:bg-red-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-yellow-500 hover:bg-yellow-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-green-500 hover:bg-green-400 transition"></button>
+                </div>
+                <span class="text-xs font-semibold text-gray-400"><i class="fa-solid fa-trash-can text-gray-400 mr-2"></i>Prullenbak</span>
+                <div class="w-16"></div>
+            </div>
+            <div class="flex-1 p-6 bg-slate-900 overflow-y-auto">
+                <div class="flex justify-between items-center mb-6 border-b border-slate-800 pb-3">
+                    <h3 class="font-bold text-xl text-white">Verwijderde Items</h3>
+                    <button onclick="emptyTrash()" class="text-xs bg-red-900/40 text-red-400 px-3 py-1.5 rounded-md hover:bg-red-900/60 border border-red-800/50 transition">Prullenbak Legen</button>
+                </div>
+                <div id="trash-list" class="space-y-3"></div>
+                <div id="trash-empty" class="text-sm text-gray-500 mt-16 text-center flex flex-col items-center">
+                    <i class="fa-solid fa-leaf text-3xl mb-3 opacity-30 text-green-500"></i>
+                    De prullenbak is helemaal leeg.
+                </div>
+            </div>
+        </div>
+
+        <!-- STORE WINDOW -->
+        <div id="win-store" class="app-window hidden pointer-events-auto absolute top-16 left-[20%] w-[750px] h-[500px] bg-slate-900 rounded-xl window-shadow flex flex-col overflow-hidden border border-slate-700/70 text-white">
+            <div class="h-10 bg-slate-900 flex items-center justify-between px-4 cursor-move window-handle border-b border-slate-800">
+                <div class="flex gap-2 w-16">
+                    <button onclick="closeApp('store')" class="w-3.5 h-3.5 rounded-full bg-red-500 hover:bg-red-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-yellow-500 hover:bg-yellow-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-green-500 hover:bg-green-400 transition"></button>
+                </div>
+                <span class="text-xs font-semibold text-gray-400"><i class="fa-solid fa-bag-shopping text-purple-500 mr-2"></i>Ramen Store</span>
+                <div class="w-16"></div>
+            </div>
+            <div class="flex-1 p-8 bg-slate-950 overflow-y-auto relative">
+                <div class="absolute top-0 left-0 w-full h-40 bg-gradient-to-b from-purple-900/20 to-transparent pointer-events-none"></div>
+                <h2 class="text-3xl font-extrabold mb-2 text-white relative z-10">Software Winkel</h2>
+                <p class="text-sm text-gray-400 mb-8 relative z-10 border-b border-slate-800 pb-4">Koop licenties voor de tools die je nodig hebt om taken voor klanten te kunnen maken.</p>
+                <div id="store-list" class="grid grid-cols-2 gap-5 relative z-10">
+                    <!-- Store items -->
+                </div>
+            </div>
+        </div>
+
+        <!-- MIJN BEDRIJF WINDOW -->
+        <div id="win-bedrijf" class="app-window hidden pointer-events-auto absolute top-5 left-[15%] w-[900px] h-[650px] bg-slate-900 rounded-xl window-shadow flex flex-col overflow-hidden border border-slate-700/70 text-slate-200">
+            <div class="h-10 bg-slate-900 flex items-center justify-between px-4 cursor-move window-handle border-b border-slate-800">
+                <div class="flex gap-2 w-16">
+                    <button onclick="closeApp('bedrijf')" class="w-3.5 h-3.5 rounded-full bg-red-500 hover:bg-red-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-yellow-500 hover:bg-yellow-400 transition"></button>
+                    <button class="w-3.5 h-3.5 rounded-full bg-green-500 hover:bg-green-400 transition"></button>
+                </div>
+                <span class="text-xs font-semibold text-gray-400"><i class="fa-solid fa-building text-blue-500 mr-2"></i>Mijn Bedrijf Dashboard</span>
+                <div class="w-16"></div>
+            </div>
+            <div class="flex-1 flex overflow-hidden">
+                <div class="w-1/4 bg-slate-950 border-r border-slate-800 shadow-lg flex flex-col pt-2">
+                    <button onclick="navBedrijf('taken')" class="text-left px-5 py-4 border-b border-slate-800/50 hover:bg-slate-900 font-semibold text-sm text-gray-300 focus:bg-slate-800 focus:text-white transition"><i class="fa-solid fa-list-check text-blue-500 w-7 text-lg"></i> Lopende Taken</button>
+                    <button onclick="navBedrijf('hr')" class="text-left px-5 py-4 border-b border-slate-800/50 hover:bg-slate-900 font-semibold text-sm text-gray-300 focus:bg-slate-800 focus:text-white transition"><i class="fa-solid fa-users text-purple-500 w-7 text-lg"></i> Personeel (HR)</button>
+                    <button onclick="navBedrijf('acties')" class="text-left px-5 py-4 border-b border-slate-800/50 hover:bg-slate-900 font-semibold text-sm text-gray-300 focus:bg-slate-800 focus:text-white transition"><i class="fa-solid fa-bolt text-yellow-500 w-7 text-lg"></i> Directie Acties</button>
+                </div>
+                <div class="flex-1 bg-slate-900 relative overflow-y-auto">
+                    <!-- Taken -->
+                    <div id="bedrijf-taken" class="p-8">
+                        <h2 class="text-3xl font-bold mb-6 text-white border-b border-slate-800 pb-2">Actieve Projecten</h2>
+                        <div id="active-tasks-list" class="space-y-4"></div>
+                        <div id="tasks-empty" class="text-sm text-gray-500 text-center mt-20 hidden flex flex-col items-center">
+                            <i class="fa-solid fa-clipboard-list text-5xl mb-4 opacity-30"></i>
+                            Geen actieve opdrachten.<br>Open Geogel Chroem en zoek werk in de Banen App.
+                        </div>
+                    </div>
+                    <!-- HR -->
+                    <div id="bedrijf-hr" class="p-8 hidden">
+                        <h2 class="text-3xl font-bold mb-6 text-white border-b border-slate-800 pb-2">Personeelszaken</h2>
+                        <div class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700 mb-6">
+                            <h3 class="font-bold text-xl text-white mb-2">Team Overzicht</h3>
+                            <div class="grid grid-cols-2 gap-4 mt-4 mb-6">
+                                <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 text-center">
+                                    <div class="text-xs text-gray-500 mb-1">Actieve Medewerkers</div>
+                                    <strong id="hr-count" class="text-2xl text-white">0</strong>
+                                </div>
+                                <div class="bg-slate-900 p-3 rounded-lg border border-slate-700 text-center">
+                                    <div class="text-xs text-gray-500 mb-1">Kosten per 60 sec</div>
+                                    <strong id="hr-cost" class="text-2xl text-red-400">€0</strong>
+                                </div>
+                            </div>
+                            <button onclick="fireEmployee()" class="w-full bg-red-900/40 border border-red-800/50 text-red-400 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-900/60 transition shadow-md">Ontsla 1 Medewerker</button>
+                        </div>
+                    </div>
+                    <!-- Acties -->
+                    <div id="bedrijf-acties" class="p-8 hidden">
+                        <h2 class="text-3xl font-bold mb-6 text-white border-b border-slate-800 pb-2">Bestuursacties</h2>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700 flex flex-col">
+                                <div class="flex-1">
+                                    <h3 class="font-bold text-lg text-white mb-2">Betaal Salarissen Nu</h3>
+                                    <p class="text-sm text-gray-400 mb-5">Salarissen worden periodiek betaald, maar je kan het nu forceren voor een motivatieboost.</p>
+                                </div>
+                                <button onclick="paySalariesManual()" class="bg-blue-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-500 shadow-md transition w-full">Nu Betalen</button>
+                            </div>
+                            <div class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700 flex flex-col">
+                                <div class="flex-1">
+                                    <h3 class="font-bold text-lg text-white mb-2">Netwerken / Deal Maken</h3>
+                                    <p class="text-sm text-gray-400 mb-5">Bel met contacten in een poging snel geld binnen te slepen. Let op: het kan ook mislukken.</p>
+                                </div>
+                                <button onclick="negotiateDeal()" class="bg-green-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-green-500 shadow-md transition w-full">Bellen & Onderhandelen</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- NOTIFICATIE POPUP -->
+    <div id="notification" class="fixed bottom-16 right-6 bg-slate-800/95 backdrop-blur-md border border-slate-600 text-white p-4 rounded-xl shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-[10000] transform translate-x-[150%] transition duration-400 ease-out flex items-start gap-3 min-w-[300px]">
+        <div class="mt-1"><i class="fa-solid fa-bell text-blue-400"></i></div>
+        <div>
+            <h4 id="notif-title" class="font-bold text-sm mb-1 text-white">Notificatie</h4>
+            <p id="notif-desc" class="text-xs text-gray-300">Bericht inhoud...</p>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME STATE ---
+        let state = {
+            companyName: '', desc: '', focus: '', employees: 5, cash: 25000, value: 50000,
+            pcs: 0,
+            installedApps: [],
+            files: [], // {id, name, type}
+            trash: [],
+            jobs: [], // {id, clientName, desc, reqApp, outputName, pay}
+            activeTasks: [], // Accepted jobs
+            chats: {}, // {clientName: [{sender, msg}]}
+            salaryCostPerEmp: 1500,
+            intervalId: null
+        };
+
+        // Database for Store Apps
+        const STORE_APPS = [
+            { id: 'app_code', name: 'CodeEditor Pro', desc: 'Nodig voor complexe programmeertaken.', price: 500, icon: 'fa-code text-blue-400' },
+            { id: 'app_design', name: 'PhotoStudio Max', desc: 'Nodig voor geavanceerde grafische ontwerpen.', price: 600, icon: 'fa-palette text-pink-400' },
+            { id: 'app_data', name: 'DataCruncher 3000', desc: 'Nodig voor diepe data-analyse en berekeningen.', price: 800, icon: 'fa-database text-green-400' },
+            { id: 'app_text', name: 'WordWriter Office', desc: 'Nodig voor algemeen schrijf- en administratiewerk.', price: 200, icon: 'fa-file-word text-blue-300' }
+        ];
+
+        // --- SETUP & BOOT LOGIC ---
+        function initGame(e) {
+            e.preventDefault();
+            state.companyName = document.getElementById('setup-name').value;
+            state.desc = document.getElementById('setup-desc').value;
+            state.focus = document.getElementById('setup-focus').value;
+            state.employees = parseInt(document.getElementById('setup-employees').value);
+            state.cash = parseInt(document.getElementById('setup-budget').value);
+            state.value = state.cash + (state.employees * 10000);
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('pre-boot-screen').classList.remove('hidden');
+            document.getElementById('pre-boot-screen').classList.add('flex');
+            
+            generateMarketJobs();
+            updateAllUI();
+        }
+
+        function startOS() {
+            document.getElementById('pre-boot-screen').classList.add('hidden');
+            document.getElementById('pre-boot-screen').classList.remove('flex');
+            const boot = document.getElementById('boot-screen');
+            boot.classList.remove('hidden');
+            boot.classList.add('flex');
+            
+            setTimeout(() => {
+                boot.classList.add('opacity-0');
+                setTimeout(() => {
+                    boot.classList.add('hidden');
+                    document.getElementById('desktop').classList.remove('hidden');
+                    document.getElementById('desktop').classList.add('flex');
+                    startGameLoop();
+                    notify('Welkom!', 'Ramen OS 11 is gestart. Open Geogel Chroem om je eerste werk te zoeken.');
+                }, 1000);
+            }, 3000);
+        }
+
+        // --- WINDOW MANAGEMENT ---
+        let zIndexCounter = 100;
+        function openApp(appId) {
+            const win = document.getElementById(`win-${appId}`);
+            win.classList.remove('hidden');
+            win.style.zIndex = ++zIndexCounter;
+            updateTaskbar();
+        }
+        function closeApp(appId) {
+            document.getElementById(`win-${appId}`).classList.add('hidden');
+            updateTaskbar();
+        }
+        function bringToFront(win) {
+            win.style.zIndex = ++zIndexCounter;
+        }
+
+        // Draggable Logic
+        document.querySelectorAll('.window-handle').forEach(handle => {
+            const win = handle.closest('.app-window');
+            handle.addEventListener('mousedown', (e) => {
+                bringToFront(win);
+                let shiftX = e.clientX - win.getBoundingClientRect().left;
+                let shiftY = e.clientY - win.getBoundingClientRect().top;
+                function moveAt(pageX, pageY) {
+                    win.style.left = pageX - shiftX + 'px';
+                    win.style.top = pageY - shiftY + 'px';
+                }
+                function onMouseMove(e) { moveAt(e.pageX, e.pageY); }
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', () => { document.removeEventListener('mousemove', onMouseMove); }, { once: true });
+            });
+            win.addEventListener('mousedown', () => bringToFront(win));
+        });
+
+        // --- SYSTEM CLOCK & TASKBAR ---
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+        }, 1000);
+
+        function updateTaskbar() {
+            const apps = [
+                {id: 'geogel', icon: 'fa-chrome text-white', color: 'bg-blue-600 border border-blue-500'},
+                {id: 'files', icon: 'fa-folder-open text-yellow-100', color: 'bg-yellow-600 border border-yellow-500'},
+                {id: 'bedrijf', icon: 'fa-building text-white', color: 'bg-blue-800 border border-blue-700'},
+                {id: 'store', icon: 'fa-bag-shopping text-white', color: 'bg-purple-600 border border-purple-500'},
+                {id: 'prullenbak', icon: 'fa-trash-can text-white', color: 'bg-slate-600 border border-slate-500'}
+            ];
+            let html = '';
+            apps.forEach(a => {
+                if(!document.getElementById(`win-${a.id}`).classList.contains('hidden')) {
+                    html += `<div onclick="bringToFront(document.getElementById('win-${a.id}'))" class="w-10 h-10 ${a.color} rounded-lg flex items-center justify-center cursor-pointer shadow-lg hover:brightness-110 transition relative">
+                        <i class="fa-brands ${a.icon} text-lg absolute"></i><i class="fa-solid ${a.icon} text-lg absolute"></i>
+                        <div class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1 bg-white rounded-full"></div>
+                    </div>`;
+                }
+            });
+            document.getElementById('taskbar-apps').innerHTML = html;
+        }
+
+        // --- UI UPDATER ---
+        function updateAllUI() {
+            document.getElementById('cash-display').innerText = `€${state.cash.toLocaleString()}`;
+            
+            // Geogel Website
+            document.getElementById('site-name').innerText = state.companyName;
+            document.getElementById('site-desc').innerText = state.desc || `Experts in ${state.focus}`;
+            document.getElementById('site-cash').innerText = `€${state.cash.toLocaleString()}`;
+            document.getElementById('site-emp').innerText = state.employees;
+            document.getElementById('site-val').innerText = `€${state.value.toLocaleString()}`;
+
+            // Files
+            const fg = document.getElementById('file-grid');
+            fg.innerHTML = '';
+            if(state.files.length === 0) { document.getElementById('file-empty').classList.remove('hidden'); }
+            else {
+                document.getElementById('file-empty').classList.add('hidden');
+                state.files.forEach(f => {
+                    fg.innerHTML += `
+                        <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col items-center text-center shadow-lg hover:bg-slate-750 transition duration-200">
+                            <i class="fa-solid fa-file-code text-4xl text-blue-400 mb-2 mt-1 drop-shadow-md"></i>
+                            <span class="text-xs break-all mb-3 text-gray-300 font-medium">${f.name}</span>
+                            <button onclick="deleteFile('${f.id}')" class="w-full text-[10px] font-semibold bg-red-900/30 text-red-400 hover:bg-red-900/60 hover:text-red-300 py-1.5 rounded border border-red-800/50 transition">Verwijder</button>
+                        </div>`;
+                });
+            }
+
+            // Trash
+            const tl = document.getElementById('trash-list');
+            tl.innerHTML = '';
+            if(state.trash.length === 0) { document.getElementById('trash-empty').classList.remove('hidden'); }
+            else {
+                document.getElementById('trash-empty').classList.add('hidden');
+                state.trash.forEach((f, i) => {
+                    tl.innerHTML += `
+                        <div class="flex justify-between items-center bg-slate-800 p-3 border border-slate-700 rounded-lg shadow-sm">
+                            <span class="text-sm font-medium text-gray-300 flex items-center"><i class="fa-solid fa-file-excel text-gray-500 mr-3"></i>${f.name}</span>
+                            <div class="flex gap-2">
+                                <button onclick="restoreFile(${i})" class="text-xs bg-blue-900/30 text-blue-400 border border-blue-800/50 px-2 py-1 rounded hover:bg-blue-900/50 transition">Herstel</button>
+                                <button onclick="permDeleteFile(${i})" class="text-xs bg-red-900/30 text-red-400 border border-red-800/50 px-2 py-1 rounded hover:bg-red-900/50 transition">Definitief</button>
+                            </div>
+                        </div>`;
+                });
+            }
+
+            // Store
+            const sl = document.getElementById('store-list');
+            sl.innerHTML = '';
+            STORE_APPS.forEach(a => {
+                const installed = state.installedApps.includes(a.id);
+                sl.innerHTML += `
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700 flex items-start gap-4 shadow-lg">
+                        <div class="w-12 h-12 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-center text-2xl shadow-inner"><i class="fa-solid ${a.icon}"></i></div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-white text-base">${a.name}</h4>
+                            <p class="text-xs text-gray-400 mb-3 mt-1">${a.desc}</p>
+                            ${installed ? 
+                                `<span class="inline-block bg-green-900/40 text-green-400 border border-green-800/50 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wide">Geïnstalleerd</span>` :
+                                `<button onclick="buyApp('${a.id}', ${a.price})" class="bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-blue-500 shadow-md transition">Koop voor €${a.price}</button>`
+                            }
+                        </div>
+                    </div>`;
+            });
+
+            // Bedrijf App
+            document.getElementById('hr-count').innerText = state.employees;
+            document.getElementById('hr-cost').innerText = `€${(state.employees * state.salaryCostPerEmp).toLocaleString()}`;
+            
+            const taskL = document.getElementById('active-tasks-list');
+            taskL.innerHTML = '';
+            if(state.activeTasks.length === 0) { document.getElementById('tasks-empty').classList.remove('hidden'); }
+            else {
+                document.getElementById('tasks-empty').classList.add('hidden');
+                state.activeTasks.forEach((t, i) => {
+                    const reqApp = STORE_APPS.find(a => a.id === t.reqApp).name;
+                    taskL.innerHTML += `
+                        <div class="bg-slate-800 border border-slate-700 rounded-xl shadow-lg p-5">
+                            <div class="flex justify-between items-start mb-3">
+                                <div>
+                                    <h4 class="font-bold text-white text-base mb-1">Project voor ${t.clientName}</h4>
+                                    <p class="text-xs text-gray-400"><span class="text-gray-500">Output:</span> ${t.outputName} <br><span class="text-gray-500 mt-1 block">Vereiste Tool:</span> ${reqApp}</p>
+                                </div>
+                                <span class="font-bold text-green-400 bg-green-900/30 px-2 py-1 border border-green-800/50 rounded text-sm shadow-inner">€${t.pay.toLocaleString()}</span>
+                            </div>
+                            <button onclick="workOnTask(${i})" class="bg-blue-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-blue-500 transition shadow-md w-full border border-blue-500">Werk aan project (Bestand Maken)</button>
+                        </div>`;
+                });
+            }
+
+            renderChatList();
+        }
+
+        function notify(title, desc) {
+            const notif = document.getElementById('notification');
+            document.getElementById('notif-title').innerText = title;
+            document.getElementById('notif-desc').innerText = desc;
+            notif.classList.remove('translate-x-[150%]');
+            setTimeout(() => notif.classList.add('translate-x-[150%]'), 5000);
+        }
+
+        // --- GEOGEL LOGIC ---
+        function navGeogel(page) {
+            document.getElementById('geo-home').classList.add('hidden');
+            document.getElementById('geo-berichten').classList.add('hidden');
+            document.getElementById('geo-markt').classList.add('hidden');
+            document.getElementById('geo-website').classList.add('hidden');
+            document.getElementById('geo-banen').classList.add('hidden');
+            document.getElementById(`geo-${page}`).classList.remove('hidden');
+            document.getElementById('url-bar').value = `https://geogel.nl/${page}`;
+            if(page === 'website') updateAllUI();
+        }
+
+        function buyMarket(type, cost) {
+            if(state.cash >= cost) {
+                state.cash -= cost;
+                if(type === 'pc') { state.pcs++; state.value += 2000; notify('Aankoop Voltooid', 'Nieuwe hardware is aangesloten en klaar voor gebruik.'); }
+                if(type === 'employee') { state.employees++; state.value += 5000; notify('HR Update', 'Nieuwe medewerker aangenomen en ingewerkt.'); }
+                updateAllUI();
+            } else { notify('Transactie Geweigerd', 'Je saldo is niet toereikend voor deze aankoop.'); }
+        }
+
+        // --- BANEN & TAKEN LOGIC ---
+        function generateMarketJobs() {
+            const names = ['Dirk Visser', 'Jantine', 'Nexus Tech', 'Mevr. de Vries', 'Startup Y', 'Klaas B.V.', 'Nova Design'];
+            const apps = Object.keys(STORE_APPS);
+            state.jobs = [];
+            for(let i=0; i<3; i++) {
+                const cName = names[Math.floor(Math.random()*names.length)];
+                const reqApp = STORE_APPS[Math.floor(Math.random()*STORE_APPS.length)];
+                state.jobs.push({
+                    id: Math.random().toString(36).substr(2, 9),
+                    clientName: cName,
+                    desc: `Ik ben op zoek naar een bedrijf dat kan helpen in de sector ${state.focus}.`,
+                    reqApp: reqApp.id,
+                    outputName: `${cName.replace(' ', '')}_data_${i}.ext`,
+                    pay: Math.floor(Math.random() * 3000) + 500
+                });
+            }
+            renderJobs();
+        }
+
+        function renderJobs() {
+            const jl = document.getElementById('job-list');
+            jl.innerHTML = '';
+            state.jobs.forEach((j, i) => {
+                const reqAppName = STORE_APPS.find(a => a.id === j.reqApp).name;
+                jl.innerHTML += `
+                    <div class="bg-slate-900 p-5 border border-slate-700 rounded-xl shadow-lg hover:border-slate-600 transition">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="w-8 h-8 bg-slate-800 rounded-full flex items-center justify-center text-gray-400"><i class="fa-solid fa-user"></i></div>
+                            <h4 class="font-bold text-base text-white">${j.clientName}</h4>
+                        </div>
+                        <p class="text-sm text-gray-400 mb-4 ml-11">${j.desc}</p>
+                        <div class="flex justify-between items-center mt-2 ml-11">
+                            <span class="text-xs bg-slate-950 px-2.5 py-1 rounded border border-slate-800 text-gray-400 font-medium">Tool: ${reqAppName}</span>
+                            <span class="font-bold text-green-400 text-base">€${j.pay.toLocaleString()}</span>
+                        </div>
+                        <button onclick="acceptJob(${i})" class="mt-4 ml-11 w-[calc(100%-44px)] bg-purple-600 text-white text-sm font-semibold py-2 rounded-lg hover:bg-purple-500 border border-purple-500 transition shadow-md">Accepteer Baan</button>
+                    </div>`;
+            });
+        }
+
+        function pushBotMsg(client, msg) {
+            if(!state.chats[client]) state.chats[client] = [];
+            state.chats[client].push({sender: 'bot', msg: msg});
+            if(currentChatClient === client) renderChatHistory();
+        }
+
+        function acceptJob(index) {
+            const job = state.jobs[index];
+            state.activeTasks.push(job);
+            state.jobs.splice(index, 1);
+            
+            // Client message immediately upon accepting
+            pushBotMsg(job.clientName, `Hoi! Fantastisch dat je mijn klus hebt aangenomen. Ga naar "Mijn Bedrijf" om de taak te maken. Stuur me hier een berichtje met "klaar" of "bestand" zodra de data ('${job.outputName}') in je Bestanden app staat!`);
+            
+            notify('Baan Geaccepteerd!', `Je hebt een nieuw bericht van ${job.clientName} ontvangen in Geogel Berichten.`);
+            renderJobs();
+            updateAllUI();
+        }
+
+        function workOnTask(index) {
+            const task = state.activeTasks[index];
+            if(state.installedApps.includes(task.reqApp)) {
+                // Generate file
+                state.files.push({id: Math.random().toString(36).substr(2,9), name: task.outputName});
+                notify('Project Afgerond!', `Het bestand ${task.outputName} is toegevoegd aan Bestanden. Ga naar Berichten om het te leveren!`);
+                updateAllUI();
+            } else {
+                const reqAppName = STORE_APPS.find(a => a.id === task.reqApp).name;
+                alertBox('Licentie Ontbreekt', `Je moet de app "${reqAppName}" aanschaffen in de Store om deze opdracht uit te voeren.`);
+            }
+        }
+
+        // --- STORE LOGIC ---
+        function buyApp(appId, price) {
+            if(state.cash >= price) {
+                state.cash -= price;
+                state.installedApps.push(appId);
+                notify('Software Gekocht', 'De applicatie is met succes toegevoegd aan Ramen OS.');
+                updateAllUI();
+            } else { notify('Aankoop Mislukt', 'Je hebt niet genoeg geld op de bank.'); }
+        }
+
+        // --- FILES & TRASH ---
+        function deleteFile(id) {
+            const idx = state.files.findIndex(f => f.id === id);
+            if(idx > -1) {
+                state.trash.push(state.files[idx]);
+                state.files.splice(idx, 1);
+                updateAllUI();
+            }
+        }
+        function restoreFile(index) {
+            state.files.push(state.trash[index]);
+            state.trash.splice(index, 1);
+            updateAllUI();
+        }
+        function permDeleteFile(index) {
+            state.trash.splice(index, 1);
+            updateAllUI();
+        }
+        function emptyTrash() {
+            state.trash = [];
+            updateAllUI();
+        }
+
+        // --- MIJN BEDRIJF LOGIC ---
+        function navBedrijf(tab) {
+            document.getElementById('bedrijf-taken').classList.add('hidden');
+            document.getElementById('bedrijf-hr').classList.add('hidden');
+            document.getElementById('bedrijf-acties').classList.add('hidden');
+            document.getElementById(`bedrijf-${tab}`).classList.remove('hidden');
+        }
+
+        function fireEmployee() {
+            if(state.employees > 1) {
+                state.employees--;
+                state.value -= 5000;
+                notify('HR Bericht', 'Medewerker ontslagen.');
+                updateAllUI();
+            } else { notify('Actie Geweigerd', 'Een bedrijf moet minimaal 1 werknemer hebben (jijzelf).'); }
+        }
+
+        function paySalariesManual() {
+            const cost = state.employees * state.salaryCostPerEmp;
+            if(state.cash >= cost) {
+                state.cash -= cost;
+                notify('Bonussen Betaald', 'Het team is gemotiveerd en blij!');
+                updateAllUI();
+            } else { notify('Liquiditeitsprobleem', 'Onvoldoende financiële middelen om direct uit te betalen.'); }
+        }
+
+        function negotiateDeal() {
+            if(Math.random() > 0.5) {
+                const bonus = Math.floor(Math.random() * 5000) + 1000;
+                state.cash += bonus;
+                notify('Netwerk Succes!', `Een investeerder/partner stopt €${bonus} in het bedrijf.`);
+            } else {
+                notify('Netwerk Gefaald', 'De investeerders zagen niets in je voorstel. Zonde van de tijd.');
+            }
+            updateAllUI();
+        }
+
+        // --- AI CHAT LOGIC ---
+        let currentChatClient = null;
+
+        function renderChatList() {
+            const cl = document.getElementById('chat-list');
+            cl.innerHTML = '';
+            Object.keys(state.chats).forEach(client => {
+                cl.innerHTML += `<div onclick="openChat('${client}')" class="p-4 border-b border-slate-800 hover:bg-slate-800 cursor-pointer text-sm font-semibold text-gray-300 transition flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center"><i class="fa-solid fa-user text-gray-400"></i></div>
+                    ${client}
+                </div>`;
+            });
+        }
+
+        function openChat(clientName) {
+            currentChatClient = clientName;
+            document.getElementById('active-chat-header').classList.remove('hidden');
+            document.getElementById('active-chat-name').innerText = clientName;
+            document.getElementById('chat-input-area').classList.remove('hidden');
+            renderChatHistory();
+        }
+
+        function renderChatHistory() {
+            if(!currentChatClient) return;
+            const ch = document.getElementById('chat-history');
+            ch.innerHTML = '';
+            state.chats[currentChatClient].forEach(m => {
+                if(m.sender === 'user') {
+                    ch.innerHTML += `<div class="self-end bg-blue-600 border border-blue-500 text-white p-3 rounded-2xl rounded-tr-none max-w-[80%] shadow-lg text-sm">${m.msg}</div>`;
+                } else {
+                    ch.innerHTML += `<div class="self-start bg-slate-800 border border-slate-700 text-gray-200 p-3 rounded-2xl rounded-tl-none max-w-[80%] shadow-lg text-sm">${m.msg}</div>`;
+                }
+            });
+            ch.scrollTop = ch.scrollHeight;
+        }
+
+        function sendChatMessage() {
+            const inp = document.getElementById('chat-msg');
+            const msg = inp.value.trim();
+            if(!msg || !currentChatClient) return;
+            inp.value = '';
+
+            state.chats[currentChatClient].push({sender: 'user', msg: msg});
+            renderChatHistory();
+
+            // Simulate AI reply delay for realism
+            setTimeout(() => processAIBotResponse(msg, currentChatClient), 800 + Math.random() * 800);
+        }
+
+        function processAIBotResponse(userMsg, clientName) {
+            const txt = userMsg.toLowerCase();
+            const taskIdx = state.activeTasks.findIndex(t => t.clientName === clientName);
+
+            // Is there an active task for this client?
+            if(taskIdx > -1) {
+                const task = state.activeTasks[taskIdx];
+                
+                if(txt.includes('klaar') || txt.includes('bestand') || txt.includes('hier')) {
+                    const fileIdx = state.files.findIndex(f => f.name === task.outputName);
+                    
+                    if(fileIdx > -1) {
+                        // Success! Taak inleveren.
+                        state.files.splice(fileIdx, 1); // Verwijder bestand
+                        state.cash += task.pay; // Geef geld
+                        state.value += Math.round(task.pay * 1.5);
+                        state.activeTasks.splice(taskIdx, 1); // Verwijder taak
+                        
+                        notify('Inkomende Betaling', `Bedrag van €${task.pay} is overgemaakt door ${clientName}.`);
+                        updateAllUI();
+                        
+                        return pushBotMsg(clientName, `Fantastisch, ik heb het bestand "${task.outputName}" binnengekregen en het ziet er uitstekend uit! Ik heb zojuist €${task.pay} overgemaakt naar je rekening. Hiermee sluiten we het project af. Bedankt en tot de volgende keer!`);
+                    } else {
+                        // Geen bestand
+                        return pushBotMsg(clientName, `Ik zie het besproken bestand (${task.outputName}) niet in je levering. Controleer of je de taak echt voltooid hebt in de "Mijn Bedrijf" app zodat het bestand gegenereerd is!`);
+                    }
+                } else if(txt.includes('hallo') || txt.includes('hoi') || txt.includes('hey')) {
+                    return pushBotMsg(clientName, `Hallo! Hoe gaat de voortgang van het project? Laat het weten (typ "klaar") als je het bestand hebt!`);
+                } else if(txt.includes('hulp')) {
+                    return pushBotMsg(clientName, `Tip: Ga naar 'Mijn Bedrijf', genereer het bestand, en stuur me dan een bericht met het woord 'klaar'. Zorg dat je de juiste licentie uit de Store hebt.`);
+                } else {
+                    return pushBotMsg(clientName, `Ik begrijp je niet helemaal. Ik wacht momenteel gewoon op de oplevering. Stuur me een berichtje als je 'klaar' bent met de data.`);
+                }
+            } else {
+                // Geen actieve taak. De AI heeft de taak al afgerond of is random getriggerd.
+                if(txt.includes('hallo') || txt.includes('hoi')) {
+                    return pushBotMsg(clientName, `Hallo daar! We hebben momenteel geen actieve contracten lopen. Mocht je opdrachten zoeken, neem dan even een kijkje in de Banen App!`);
+                } else {
+                    return pushBotMsg(clientName, `We zijn al helemaal klaar met onze zaken! Ik heb momenteel geen verdere opdrachten of antwoorden voor je. Ik neem wel weer contact op als ik in de toekomst iets nodig heb.`);
+                }
+            }
+        }
+
+        // --- GAME LOOP (Events) ---
+        function startGameLoop() {
+            // Salaries deduct every 60 seconds
+            state.intervalId = setInterval(() => {
+                const cost = state.employees * state.salaryCostPerEmp;
+                state.cash -= cost;
+                notify('Salarisronde', `€${cost} is automatisch afgeschreven voor salarisbetalingen.`);
+                
+                // Randomly generate new jobs in the market
+                if(Math.random() > 0.4) generateMarketJobs();
+
+                // Random call/message from a NEW client (only if they don't have too many active tasks)
+                if(Math.random() > 0.8 && state.activeTasks.length < 3) {
+                    const names = ['Dirk Visser', 'Emma', 'Lokale Bakker', 'WebCorp'];
+                    const rName = names[Math.floor(Math.random()*names.length)];
+                    if(!state.chats[rName]) state.chats[rName] = [];
+                    state.chats[rName].push({sender: 'bot', msg: 'Hé! We hebben je bedrijf gevonden via Geogel. Mochten jullie nog capaciteit hebben: ik heb een klus op het banenbord gezet. Kijk even in de Banen App!'});
+                    notify('Nieuw Bericht', `Inkomend chatbericht van ${rName}.`);
+                    updateAllUI();
+                }
+
+                updateAllUI();
+
+                if(state.cash < 0) {
+                    alertBox('Kritiek Saldo!', 'Je bedrijf staat rood! Ontsla direct personeel of voltooi spoedopdrachten om faillissement af te wenden.');
+                }
+
+            }, 60000);
+        }
+
+        // Handle enter key in chat
+        document.getElementById('chat-msg').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') sendChatMessage();
+        });
+
+        // Helper Box
+        function alertBox(title, msg) {
+            // Kan later worden omgebouwd tot een in-game Ramen OS Modal
+            alert(`${title}\n\n${msg}`); 
+        }
+
+    </script>
+</body>
+</html>
